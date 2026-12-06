@@ -1,8 +1,21 @@
-# qloop
+<h1 align="center">qloop</h1>
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24891491.svg)](https://doi.org/10.5281/zenodo.24891491)
+<p align="center">
+  <b>Put a quantum (or any other slow remote) planner inside a robot control loop,<br>and measure what its latency costs.</b>
+</p>
 
-Put a quantum (or any other slow remote) planner inside a robot control loop, and measure what its latency costs.
+<p align="center">
+  <a href="https://github.com/yeshwanthguru/qloop/actions/workflows/tests.yml"><img alt="tests" src="https://github.com/yeshwanthguru/qloop/actions/workflows/tests.yml/badge.svg"></a>
+  <a href="https://doi.org/10.5281/zenodo.24891491"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.24891491.svg"></a>
+  <img alt="license" src="https://img.shields.io/badge/license-Apache--2.0-blue">
+  <img alt="python" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
+  <img alt="Qiskit" src="https://img.shields.io/badge/Qiskit-2.x-6929C4">
+  <img alt="PyBullet" src="https://img.shields.io/badge/PyBullet-3.2-orange">
+</p>
+
+<p align="center">
+  <img src="docs/modes.png" alt="Blocking, asynchronous and lookahead integration of a slow planner into a robot control loop" width="100%">
+</p>
 
 Cloud quantum services answer in seconds, but a robot control loop ticks every few milliseconds. `qloop` is a small Python
 library for studying that gap. It gives you one backend interface for ideal simulators, noisy simulators, offline models of
@@ -13,6 +26,41 @@ assignment with classical baselines; and a decision rule that turns a measured l
 > **Status: alpha (0.1.0).** The planner problem is a small, deliberately exactly-solvable one (two robots, up to about
 > 20 qubits). The thresholds in the decision rule were measured in simulation and depend on the fallback planner. See
 > [Limitations](#limitations).
+
+## At a glance
+
+| | |
+|---|---|
+| **4 backends, 1 interface** | ideal simulator, noisy simulator, offline model of a real IBM device, real IBM Quantum hardware, plus a latency injector for any of them |
+| **3 integration modes** | blocking, asynchronous with a fallback, and lookahead (announce tasks ahead of time) |
+| **0.15 T** | default stall, as a fraction of the batch duration T, above which a blocking call is not worth it |
+| **L about T** | with a serial service queue, the latency at which lookahead stops helping |
+| **a hard budget** | every real-hardware call goes through a ledger that refuses a job that would exceed the QPU time you set |
+| **34 tests** | run on Python 3.11 and 3.12 in CI |
+
+## Results from the examples
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/latency_vs_total_time.png" alt="Total time of a stream of task batches relative to greedy-only planning against planner latency, for blocking and asynchronous integration">
+<br><sub><b>Latency in the loop.</b> Total time of an 8-batch stream relative to greedy-only planning (below 1 means the plan helped), on a noisy simulator. A blocking call gets steadily worse as latency grows; asynchronous integration never does worse than greedy, and a serial queue (dashed) loses the lookahead benefit once latency is about one batch duration.</sub>
+</td>
+<td width="50%" valign="top">
+<img src="docs/qaoa_vs_noise.png" alt="Best-of-128-shots approximation ratio against noise scale for 10, 12 and 14 waypoints">
+<br><sub><b>QAOA against noise.</b> Best-of-128-shots approximation ratio on the noisy simulator for 10, 12 and 14 waypoints (mean of 8 instances each). Quality falls as the noise scale grows and the advantage over random sampling (dotted) shrinks, faster for larger problems.</sub>
+</td>
+</tr>
+</table>
+
+<p align="center">
+  <img src="docs/decision_rule.png" alt="What the decision rule recommends for each ratio of latency to batch duration, for a parallel and a serial queue" width="85%">
+</p>
+
+<p align="center"><sub><b>The decision rule.</b> What <code>qloop.rule.recommend</code> returns as the ratio of latency L to batch duration T grows, for a parallel and a serial service queue.</sub></p>
+
+All three figures come from [`examples/make_figures.py`](examples/make_figures.py) and take a few minutes to regenerate
+(`pip install matplotlib` first). They are small simulations, not benchmarks of your system.
 
 ## Install
 
@@ -54,6 +102,7 @@ Runnable examples in [`examples/`](examples):
 | `quickstart.py` | QAOA on ideal and noisy simulators against random sampling and local search, and an injected latency |
 | `latency_in_the_loop.py` | total time of a task stream with blocking and asynchronous integration, with and without lookahead (needs PyBullet) |
 | `decision_rule.py` | the decision rule for a few latencies and queue types |
+| `make_figures.py` | regenerates the figures in `docs/` (needs PyBullet and `pip install matplotlib`) |
 
 ## What is in the package
 
