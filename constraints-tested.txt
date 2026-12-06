@@ -1,0 +1,9 @@
+# Versions the test suite and examples were checked with (Python 3.12 on Linux). Use as:
+#   pip install -e ".[robot,ibm,dev]" -c constraints-tested.txt
+numpy==2.5.5
+scipy==1.18.1
+qiskit==2.6.2
+qiskit-aer==0.18.4
+qiskit-ibm-runtime==0.52.1
+pybullet==3.2.7
+pytest==9.2.0

@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qloop"
+version = "0.1.0"
+description = "Put a quantum or other slow remote planner inside a robot control loop and measure what its latency costs"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Yeshwanth Guru" }]
+keywords = ["quantum computing", "robotics", "QAOA", "latency", "Qiskit", "PyBullet"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering",
+]
+dependencies = ["numpy", "scipy", "qiskit>=2.0", "qiskit-aer>=0.17"]
+
+[project.optional-dependencies]
+robot = ["pybullet>=3.2"]
+ibm = ["qiskit-ibm-runtime>=0.40"]
+dev = ["pytest>=8"]
+
+[project.urls]
+Repository = "https://github.com/yeshwanthguru/qloop"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
