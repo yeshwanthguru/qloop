@@ -4,6 +4,7 @@ jobs:
   pytest:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.11", "3.12"]
     steps:
@@ -11,7 +12,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install -e ".[robot,ibm,dev]" -c constraints-tested.txt
+      - name: Install with the exact tested versions (3.12)
+        if: matrix.python-version == '3.12'
+        run: pip install -e ".[robot,ibm,dev]" -c constraints-tested.txt
+      - name: Install with the newest compatible versions (3.11)
+        if: matrix.python-version != '3.12'
+        run: pip install -e ".[robot,ibm,dev]"
       - run: python -m pytest -q
       - run: python examples/decision_rule.py
       - run: python examples/quickstart.py
