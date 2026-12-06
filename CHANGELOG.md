@@ -7,6 +7,9 @@
 * `qloop.replay`: replay a stream with measured, variable latencies; `loopsim.stream_total_time` and `stream_batches` now also accept one latency per request.
 * `qloop.classical`: simulated-annealing baselines (`anneal`, `sa_true`, `sa_surrogate_rerank`) and `exact_enumeration`, `true_ratio`.
 * `qloop.exact`: exact mixed-integer solution of the plain Ising instance.
+* `qloop.three_robot`: balanced three-robot assignment problem with QAOA, scoring and classical baselines.
+* `qloop.gpu`: optional CuPy version of the QAOA angle tuning.
+* `qloop.bloch`: exact and tomographic single-qubit Bloch vectors.
 * New examples `watch_episode.py`, `measure_latency.py` and `model_vs_loop.py`.
 
 ## 0.1.0

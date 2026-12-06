@@ -11,6 +11,8 @@ The package gives you
     tool that measures that latency on your own service (`qloop.measure`);
   * a scheduling model and a replay of measured latencies (`qloop.model`, `qloop.replay`), simulated-annealing and exact
     reference solutions (`qloop.classical`, `qloop.exact`);
+  * a three-robot problem class (`qloop.three_robot`), optional GPU angle tuning (`qloop.gpu`) and Bloch-vector diagnostics
+    (`qloop.bloch`);
   * an episode viewer that draws a recorded control-loop episode as a GIF or a strip of frames (`qloop.viz`).
 
 `qloop.loopsim` needs the `robot` extra (PyBullet); `qloop.viz` also needs the `viz` extra (matplotlib); `qloop.ibm_backend` and `qloop.device_backend` need the `ibm` extra.

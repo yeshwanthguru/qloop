@@ -36,7 +36,7 @@ assignment with classical baselines; and a decision rule that turns a measured l
 | **0.15 T** | default stall, as a fraction of the batch duration T, above which a blocking call is not worth it |
 | **L about T** | with a serial service queue, the latency at which lookahead stops helping |
 | **a hard budget** | every real-hardware call goes through a ledger that refuses a job that would exceed the QPU time you set |
-| **62 tests** | run on Python 3.11 and 3.12 in CI |
+| **69 tests** | run on Python 3.11 and 3.12 in CI (one more runs when a GPU is available) |
 
 ## Results from the examples
 
@@ -116,6 +116,9 @@ Runnable examples in [`examples/`](examples):
 | `qloop.device_backend` | offline simulation of a real device from IBM's published calibration snapshots (no account needed) |
 | `qloop.ibm_backend` | real IBM Quantum hardware with a hard QPU-time budget and a job ledger; credentials only from the environment |
 | `qloop.qaoa`, `qloop.classical` | two-robot waypoint-assignment instances, QAOA circuits and tuning; random sampling, local search and simulated-annealing baselines, and the exact optimum by enumeration |
+| `qloop.three_robot` | a second problem class: balanced assignment of waypoints to three robots, with QAOA, scoring and classical baselines (not wired into the two-robot PyBullet loop) |
+| `qloop.gpu` | optional CuPy version of the QAOA angle tuning for 16 to 20 qubits |
+| `qloop.bloch` | single-qubit Bloch vectors of a circuit, exact and from X, Y, Z tomography counts, to see how noise shrinks the state |
 | `qloop.exact` | exact solution of the plain Ising instance as a mixed-integer program (HiGHS through scipy), well beyond the sizes enumeration reaches |
 | `qloop.loopsim` | PyBullet control loop: `run_episode` (virtual clock), `stream_total_time` (task streams with lookahead and a serial or parallel queue), `run_episode_live` (real-time loop against a live planner) |
 | `qloop.live` | `LivePlanner`: runs a backend call in a background thread so the loop keeps ticking |
@@ -176,6 +179,22 @@ true_ratio(inst, exact_enumeration(inst))              # certified optimum, 1.0
 res = solve(make_instance(30, seed=1), time_limit_s=60)   # exact Ising ground state beyond what enumeration reaches
 print(res.energy, res.optimal)
 ```
+
+### Three robots, GPU tuning and Bloch vectors
+
+```python
+from qloop import AerNoisyBackend
+from qloop.three_robot import make_instance, tune, qaoa_circuit, score_counts      # 2 qubits per waypoint, 5 to 7 waypoints
+inst = make_instance(6, seed=1)
+counts = AerNoisyBackend(1.0).run(qaoa_circuit(inst, *tune(inst, 2)), 128, seed=0).counts
+print(score_counts(inst, counts))        # ar_best, ar_mean, p_opt, makespan_ratio, rank_frac of the best sampled plan
+```
+
+`qloop.gpu.tune` is a drop-in for `qloop.qaoa.tune` on a CUDA GPU (install the CuPy build that matches your CUDA version). It
+returns the same angles to floating-point rounding and is not worth it for small problems: on one laptop GPU it took 9 s for
+16 and for 18 qubits against 13 s and 61 s on the CPU, and was slower below about 15 qubits.
+`qloop.bloch.exact_bloch`, `tomography_circuits` and `bloch_from_counts` give each qubit's Bloch vector exactly and from X, Y, Z
+measurements; noise shrinks the vectors, which is a quick way to see what a device does to a circuit.
 
 ### Watch an episode
 
