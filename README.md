@@ -36,7 +36,7 @@ assignment with classical baselines; and a decision rule that turns a measured l
 | **0.15 T** | default stall, as a fraction of the batch duration T, above which a blocking call is not worth it |
 | **L about T** | with a serial service queue, the latency at which lookahead stops helping |
 | **a hard budget** | every real-hardware call goes through a ledger that refuses a job that would exceed the QPU time you set |
-| **45 tests** | run on Python 3.11 and 3.12 in CI |
+| **62 tests** | run on Python 3.11 and 3.12 in CI |
 
 ## Results from the examples
 
@@ -44,7 +44,7 @@ assignment with classical baselines; and a decision rule that turns a measured l
 <tr>
 <td width="50%" valign="top">
 <img src="docs/latency_vs_total_time.png" alt="Total time of a stream of task batches relative to greedy-only planning against planner latency, for blocking and asynchronous integration">
-<br><sub><b>Latency in the loop.</b> Total time of an 8-batch stream relative to greedy-only planning (below 1 means the plan helped), on a noisy simulator. A blocking call gets steadily worse as latency grows; asynchronous integration never does worse than greedy, and a serial queue (dashed) loses the lookahead benefit once latency is about one batch duration.</sub>
+<br><sub><b>Latency in the loop.</b> Total time of an 8-batch stream relative to greedy-only planning (below 1 means the plan helped), on a noisy simulator. A blocking call gets steadily worse as latency grows; asynchronous integration stays at or below greedy in these runs, and a serial queue (dashed) loses the lookahead benefit once latency is about one batch duration.</sub>
 </td>
 <td width="50%" valign="top">
 <img src="docs/qaoa_vs_noise.png" alt="Best-of-128-shots approximation ratio against noise scale for 10, 12 and 14 waypoints">
@@ -104,6 +104,7 @@ Runnable examples in [`examples/`](examples):
 | `latency_in_the_loop.py` | total time of a task stream with blocking and asynchronous integration, with and without lookahead (needs PyBullet) |
 | `decision_rule.py` | the decision rule for a few latencies and queue types |
 | `measure_latency.py` | time a planner service and ask the rule what to do about its latency (offline demo) |
+| `model_vs_loop.py` | the instant scheduling model against the simulated loop, and a stream replayed with variable measured latencies (needs PyBullet) |
 | `watch_episode.py` | record one control-loop episode and write a GIF and a strip of snapshots (needs the `viz` extra) |
 | `make_figures.py` | regenerates the figures in `docs/` (needs PyBullet and `pip install matplotlib`) |
 
@@ -114,10 +115,13 @@ Runnable examples in [`examples/`](examples):
 | `qloop.backend`, `qloop.aer_backends` | `QuantumBackend` interface, ideal and noisy Aer simulators, `LatencyInjector` (modelled or slept delay) |
 | `qloop.device_backend` | offline simulation of a real device from IBM's published calibration snapshots (no account needed) |
 | `qloop.ibm_backend` | real IBM Quantum hardware with a hard QPU-time budget and a job ledger; credentials only from the environment |
-| `qloop.qaoa`, `qloop.classical` | two-robot waypoint-assignment instances, QAOA circuits and tuning, random sampling and local-search baselines |
+| `qloop.qaoa`, `qloop.classical` | two-robot waypoint-assignment instances, QAOA circuits and tuning; random sampling, local search and simulated-annealing baselines, and the exact optimum by enumeration |
+| `qloop.exact` | exact solution of the plain Ising instance as a mixed-integer program (HiGHS through scipy), well beyond the sizes enumeration reaches |
 | `qloop.loopsim` | PyBullet control loop: `run_episode` (virtual clock), `stream_total_time` (task streams with lookahead and a serial or parallel queue), `run_episode_live` (real-time loop against a live planner) |
 | `qloop.live` | `LivePlanner`: runs a backend call in a background thread so the loop keeps ticking |
 | `qloop.rule` | `recommend(latency_s, task_s, queue)`: block, run asynchronously, run with lookahead, or skip the quantum call |
+| `qloop.model` | instant scheduling model: predicted total time from L, T, lookahead, queue type and the plan's gain alpha (`stream_ratio`, `estimate_alpha`, `block_threshold`) |
+| `qloop.replay` | replay a stream with latencies drawn from your measurements (resampled, lognormal or constant) instead of one constant |
 | `qloop.measure` | `measure`, `summarize`, `advise`: time the round trip of your own service and feed it to the rule; also `python -m qloop.measure` |
 | `qloop.viz` | `record_episode`, `save_gif`, `save_frames`: draw a control-loop episode as an animation or a strip of snapshots |
 | `qloop.mitigation`, `qloop.circuits` | readout mitigation and zero-noise extrapolation helpers, small test circuits |
@@ -140,6 +144,38 @@ print(recommend(latency_s=10.0, task_s=3.3, queue="parallel"))
 Blocking is worth it only if the latency is below about 15% of the task duration; with a serial service queue and a latency of
 about one task duration or more, lookahead cannot help and the call should be skipped. Pass `block_fraction` to use your own
 measured threshold.
+
+### Predict, then check
+
+`qloop.model` gives the total time of a stream in microseconds instead of a PyBullet run, from the latency L, the batch duration T,
+the lookahead D, the queue type and the plan's gain alpha. `estimate_alpha` measures alpha in the loop:
+
+```python
+from qloop.model import estimate_alpha, stream_ratio, full_gain_latency
+
+alpha = estimate_alpha(pts_list, plans)                                   # plan gain, measured in the loop
+stream_ratio(L=8.0, T=2.6, D=3, N=8, mode="async", serial=False, alpha=alpha)   # about 0.97 of the greedy-only time
+full_gain_latency(T=2.6, D=3, alpha=alpha)                                # longest latency lookahead 3 fully hides
+```
+
+In [`examples/model_vs_loop.py`](examples/model_vs_loop.py) the model matches the simulated loop to within 0.02 on the
+asynchronous grid it tries. Treat it as a fast approximation and check it on your own system. Real services do not answer in a
+constant time, so `qloop.replay.replay` runs a stream with latencies resampled from your measurements, drawn from a lognormal
+fitted to them, or fixed at their median; `qloop.loopsim.stream_total_time` also accepts one latency per request.
+
+### Reference solutions
+
+```python
+from qloop.classical import exact_enumeration, sa_true, sa_surrogate_rerank, true_ratio
+from qloop.exact import solve
+
+inst = make_makespan_instance(12, seed=1)
+true_ratio(inst, sa_true(inst, budget=128))            # simulated annealing on the true cost; 1.0 is optimal
+true_ratio(inst, exact_enumeration(inst))              # certified optimum, 1.0
+
+res = solve(make_instance(30, seed=1), time_limit_s=60)   # exact Ising ground state beyond what enumeration reaches
+print(res.energy, res.optimal)
+```
 
 ### Watch an episode
 

@@ -106,7 +106,7 @@ def stream_batches(pts_list, xs, latency_s, lookahead, mode, rate_hz, serial_que
     for k, (pts, x) in enumerate(zip(pts_list, xs)):
         req = 0.0 if k < lookahead else starts[k - lookahead]
         base = max(req, ready_prev) if serial_queue else req
-        ready = base + latency_s
+        ready = base + (float(latency_s[k]) if hasattr(latency_s, "__len__") else latency_s)
         ready_prev = ready
         starts.append(t)
         r = run_episode(pts, x, max(0.0, ready - t), mode, rate_hz, fallback=fallback)
@@ -123,12 +123,13 @@ def stream_total_time(pts_list, xs, latency_s, lookahead, mode, rate_hz, serial_
     serial_queue=True the QPU serves one request at a time (ready_k = max(request_k, ready_{k-1}) + L);
     otherwise requests are served in parallel. Batch k then pays only the remaining latency
     max(0, ready_k - start_k) in sync mode, or runs on the greedy fallback until ready in async mode.
+    `latency_s` may also be a sequence with one latency per request (see `qloop.replay`).
     Each batch restarts the robots from their start positions (a simplification)."""
     starts, ready_prev, t = [], 0.0, 0.0
     for k, (pts, x) in enumerate(zip(pts_list, xs)):
         req = 0.0 if k < lookahead else starts[k - lookahead]
         base = max(req, ready_prev) if serial_queue else req
-        ready = base + latency_s
+        ready = base + (float(latency_s[k]) if hasattr(latency_s, "__len__") else latency_s)
         ready_prev = ready
         starts.append(t)
         r = run_episode(pts, x, max(0.0, ready - t), mode, rate_hz, fallback=fallback)
