@@ -32,6 +32,7 @@ class Episode:
     rate_hz: float
     makespan: float
     plan_used: bool
+    stall: float = 0.0          # seconds the robots idled waiting for the plan (blocking mode)
     ticks: list = field(default_factory=list)
 
     @property
@@ -46,7 +47,7 @@ def record_episode(pts, plan, latency_s, mode="async", rate_hz=50, fallback="gre
     ticks = []
     res = loopsim.run_episode(pts, plan, latency_s, mode, rate_hz, fallback=fallback,
                               on_tick=lambda t, pos, unv, up: ticks.append((t, pos.copy(), unv.copy(), bool(up))), **kw)
-    return Episode(np.asarray(pts), mode, latency_s, rate_hz, res["makespan"], res["plan_used"], ticks)
+    return Episode(np.asarray(pts), mode, latency_s, rate_hz, res["makespan"], res["plan_used"], res.get("stall", 0.0), ticks)
 
 
 def _figure(size):
@@ -78,23 +79,33 @@ def _draw(ax, ep, i):
     return t, up
 
 
-def save_gif(ep: Episode, path, every=5, fps=10):
-    """Write an animated GIF. With the default 50 Hz loop, every=5 and fps=10 play back in real time."""
+def save_gif(ep: Episode, path, every=5, fps=10, max_idle_frames=100):
+    """Write an animated GIF. With the default 50 Hz loop, every=5 and fps=10 play back in real time. In blocking mode the
+    robots first idle at their starts while the plan is awaited; those frames are shown too (at most `max_idle_frames`,
+    played faster if the wait is longer)."""
     from matplotlib.animation import FuncAnimation, PillowWriter
     if not ep.ticks:
         raise ValueError("the episode has no ticks to draw")
     frames = list(range(0, len(ep.ticks), every)) + [len(ep.ticks) - 1]
+    n_idle = min(int(round(ep.stall * fps)), max_idle_frames) if ep.stall > 0 else 0
     fig = _figure((4.6, 4.6))
     ax = fig.add_subplot()
 
     def update(f):
         ax.clear()
         _style(ax)
+        if f < n_idle:                                           # blocked: nothing moves until the plan arrives
+            ax.scatter(ep.pts[:, 0], ep.pts[:, 1], s=70, c=WAYPOINT_TODO, zorder=2)
+            for r in (0, 1):
+                ax.plot([STARTS[r][0]], [STARTS[r][1]], "o", color=ROBOT_COLORS[r], ms=11, zorder=3)
+            ax.set_title(f"t = {ep.stall * f / max(n_idle, 1):.2f} s   {ep.mode}   waiting for the plan")
+            return []
+        f -= n_idle
         t, up = _draw(ax, ep, frames[f])
         ax.set_title(f"t = {t:.2f} s   {ep.mode}   " + ("following PLAN" if up else "greedy fallback"))
         return []
 
-    FuncAnimation(fig, update, frames=len(frames)).save(str(path), writer=PillowWriter(fps=fps))
+    FuncAnimation(fig, update, frames=n_idle + len(frames)).save(str(path), writer=PillowWriter(fps=fps))
     return path
 
 

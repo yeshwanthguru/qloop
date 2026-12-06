@@ -38,3 +38,14 @@ def test_gif_and_frames_are_written(episode, tmp_path):
     save_frames(episode, png, dpi=60)
     assert gif.read_bytes()[:6] in (b"GIF87a", b"GIF89a")
     assert png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_blocking_episode_records_the_wait_and_the_gif_shows_it(tmp_path):
+    from PIL import Image
+    inst = make_makespan_instance(6, seed=1)
+    ep = record_episode(inst.pts, 0b101010, latency_s=0.6, mode="sync")
+    assert ep.stall == pytest.approx(0.6, abs=0.03) and ep.ticks[0][0] >= ep.stall
+    gif = tmp_path / "blocking.gif"
+    save_gif(ep, gif, every=10)
+    with Image.open(gif) as im:
+        assert im.n_frames >= round(0.6 * 10) + 2                     # idle frames plus the moving ones

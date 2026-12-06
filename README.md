@@ -38,6 +38,12 @@ assignment with classical baselines; and a decision rule that turns a measured l
 | **a hard budget** | every real-hardware call goes through a ledger that refuses a job that would exceed the QPU time you set |
 | **69 tests** | run on Python 3.11 and 3.12 in CI (one more runs when a GPU is available) |
 
+## How it fits together
+
+<p align="center">
+  <img src="docs/architecture.png" alt="Planner, one backend interface with four backends, latency injector, control loop with three integration modes, and the tools around it" width="90%">
+</p>
+
 ## Results from the examples
 
 <table>
@@ -51,6 +57,16 @@ assignment with classical baselines; and a decision rule that turns a measured l
 <br><sub><b>QAOA against noise.</b> Best-of-128-shots approximation ratio on the noisy simulator for 10, 12 and 14 waypoints (mean of 8 instances each). Quality falls as the noise scale grows and the advantage over random sampling (dotted) shrinks, faster for larger problems.</sub>
 </td>
 </tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/model_vs_loop.png" alt="Total time against latency from the simulated loop and from the instant scheduling model, for lookahead 1 and 3">
+<br><sub><b>Predict, then check.</b> The instant model in <code>qloop.model</code> against the simulated loop for the same stream, using the plan gain measured in the loop. Over these 20 latency and lookahead combinations the mean absolute difference is 0.006 and the largest is 0.043.</sub>
+</td>
+<td width="50%" valign="top">
+<img src="docs/replay.png" alt="A histogram of 30 example latency samples and the spread of stream totals when latencies are resampled, drawn from a lognormal fit, or fixed at the median">
+<br><sub><b>Variable latency.</b> Real services do not answer in a constant time. <code>qloop.replay</code> draws each request's latency from your measurements (here 30 example samples): the total time then varies from draw to draw, a spread that a single median latency hides.</sub>
+</td>
+</tr>
 </table>
 
 <p align="center">
@@ -59,7 +75,22 @@ assignment with classical baselines; and a decision rule that turns a measured l
 
 <p align="center"><sub><b>The decision rule.</b> What <code>qloop.rule.recommend</code> returns as the ratio of latency L to batch duration T grows, for a parallel and a serial service queue.</sub></p>
 
-All three figures come from [`examples/make_figures.py`](examples/make_figures.py) and take a few minutes to regenerate
+### What the robots do
+
+<table>
+<tr>
+<td align="center" width="50%">
+<img src="docs/episode.gif" alt="Animated asynchronous episode" width="320">
+<br><sub><b>Asynchronous, 1 s latency.</b> The robots follow the greedy fallback (dotted), then switch to the plan (solid): done at 2.3 s.</sub>
+</td>
+<td align="center" width="50%">
+<img src="docs/episode_blocking.gif" alt="Animated blocking episode with an 8 s latency" width="320">
+<br><sub><b>Blocking, 8 s latency.</b> The same instance and plan, but the robots wait for the plan before moving: done at 10.3 s.</sub>
+</td>
+</tr>
+</table>
+
+All figures come from [`examples/make_figures.py`](examples/make_figures.py) and take several minutes to regenerate
 (`pip install matplotlib` first). They are small simulations, not benchmarks of your system.
 
 ## Install
@@ -161,8 +192,8 @@ stream_ratio(L=8.0, T=2.6, D=3, N=8, mode="async", serial=False, alpha=alpha)   
 full_gain_latency(T=2.6, D=3, alpha=alpha)                                # longest latency lookahead 3 fully hides
 ```
 
-In [`examples/model_vs_loop.py`](examples/model_vs_loop.py) the model matches the simulated loop to within 0.02 on the
-asynchronous grid it tries. Treat it as a fast approximation and check it on your own system. Real services do not answer in a
+In [`examples/model_vs_loop.py`](examples/model_vs_loop.py) the model matches the simulated loop to within 0.04 on the
+asynchronous grid it tries (mean 0.006; see the figure above). Treat it as a fast approximation and check it on your own system. Real services do not answer in a
 constant time, so `qloop.replay.replay` runs a stream with latencies resampled from your measurements, drawn from a lognormal
 fitted to them, or fixed at their median; `qloop.loopsim.stream_total_time` also accepts one latency per request.
 
@@ -190,6 +221,19 @@ counts = AerNoisyBackend(1.0).run(qaoa_circuit(inst, *tune(inst, 2)), 128, seed=
 print(score_counts(inst, counts))        # ar_best, ar_mean, p_opt, makespan_ratio, rank_frac of the best sampled plan
 ```
 
+<table>
+<tr>
+<td align="center" width="50%">
+<img src="docs/three_robots.png" alt="Seven waypoints split between three robots by a QAOA plan, with each robot's nearest-neighbour tour" width="300">
+<br><sub>A QAOA plan for 7 waypoints and three robots (squares are the starts).</sub>
+</td>
+<td align="center" width="50%">
+<img src="docs/bloch.png" alt="Length of each qubit's Bloch vector for an 8-qubit QAOA circuit: exact, ideal simulator, noisy x1 and noisy x4" width="380">
+<br><sub>Noise shrinks each qubit's Bloch vector (<code>qloop.bloch</code>).</sub>
+</td>
+</tr>
+</table>
+
 `qloop.gpu.tune` is a drop-in for `qloop.qaoa.tune` on a CUDA GPU (install the CuPy build that matches your CUDA version). It
 returns the same angles to floating-point rounding and is not worth it for small problems: on one laptop GPU it took 9 s for
 16 and for 18 qubits against 13 s and 61 s on the CPU, and was slower below about 15 qubits.
@@ -207,12 +251,12 @@ save_frames(ep, "frames.png")        # five snapshots side by side
 ```
 
 <p align="center">
-  <img src="docs/episode.gif" alt="Animated episode: two robots follow the greedy fallback, then switch to the plan" width="300">
+  <img src="docs/episode_frames.png" alt="Five snapshots of an episode: the robots follow the fallback, then switch to the plan" width="100%">
 </p>
 
 <p align="center"><sub>Dotted trails: the path driven before the plan arrived (greedy fallback). Solid trails: the path under the
-plan. Waypoints turn grey once visited. Generated by <a href="examples/watch_episode.py"><code>examples/watch_episode.py</code></a>
-(needs the <code>viz</code> extra).</sub></p>
+plan. Waypoints turn grey once visited. In blocking mode the GIF also shows the robots idling while they wait. Generated by
+<a href="examples/watch_episode.py"><code>examples/watch_episode.py</code></a> (needs the <code>viz</code> extra).</sub></p>
 
 ### Measure your own latency
 
