@@ -7,3 +7,4 @@ qiskit-aer==0.18.4
 qiskit-ibm-runtime==0.52.1
 pybullet==3.2.7
 pytest==9.2.0
+matplotlib==3.11.2

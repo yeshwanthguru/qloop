@@ -9,7 +9,7 @@
     }
   ],
   "description": "qloop is a small Python library for studying what the latency of a quantum (or any slow remote) planner costs inside a robot control loop. It provides one backend interface for ideal and noisy simulators, offline models of real IBM devices and real IBM Quantum hardware; a latency injector; a PyBullet control loop with blocking, asynchronous and lookahead integration; QAOA for two-robot waypoint assignment with classical baselines; and a decision rule that turns a measured latency and task duration into an integration recommendation.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publication_date": "2026-12-06",
   "license": "Apache-2.0",
   "access_right": "open",

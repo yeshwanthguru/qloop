@@ -14,10 +14,12 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install with the exact tested versions (3.12)
         if: matrix.python-version == '3.12'
-        run: pip install -e ".[robot,ibm,dev]" -c constraints-tested.txt
+        run: pip install -e ".[robot,ibm,viz,dev]" -c constraints-tested.txt
       - name: Install with the newest compatible versions (3.11)
         if: matrix.python-version != '3.12'
-        run: pip install -e ".[robot,ibm,dev]"
+        run: pip install -e ".[robot,ibm,viz,dev]"
       - run: python -m pytest -q
       - run: python examples/decision_rule.py
       - run: python examples/quickstart.py
+      - run: python examples/measure_latency.py
+      - run: python examples/watch_episode.py /tmp/episode.gif

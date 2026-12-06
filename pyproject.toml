@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qloop"
-version = "0.1.0"
+version = "0.2.0"
 description = "Put a quantum or other slow remote planner inside a robot control loop and measure what its latency costs"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -23,6 +23,7 @@ dependencies = ["numpy", "scipy", "qiskit>=2.0", "qiskit-aer>=0.17"]
 [project.optional-dependencies]
 robot = ["pybullet>=3.2"]
 ibm = ["qiskit-ibm-runtime>=0.40"]
+viz = ["matplotlib>=3.7"]
 dev = ["pytest>=8"]
 
 [project.urls]
