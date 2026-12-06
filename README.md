@@ -36,7 +36,7 @@ assignment with classical baselines; and a decision rule that turns a measured l
 | **0.15 T** | default stall, as a fraction of the batch duration T, above which a blocking call is not worth it |
 | **L about T** | with a serial service queue, the latency at which lookahead stops helping |
 | **a hard budget** | every real-hardware call goes through a ledger that refuses a job that would exceed the QPU time you set |
-| **69 tests** | run on Python 3.11 and 3.12 in CI (one more runs when a GPU is available) |
+| **70 tests** | run on Python 3.11 and 3.12 in CI (one more runs when a GPU is available) |
 
 ## How it fits together
 
