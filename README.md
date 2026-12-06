@@ -104,6 +104,100 @@ classDiagram
     QuantumBackend ..> RunResult : returns
 ```
 
+The planning, analysis and viewing modules work on a few plain data objects. Arrows read "uses" or "produces":
+
+```mermaid
+classDiagram
+    direction LR
+    class Instance {
+        <<qloop.qaoa>>
+        +n
+        +pts
+        +J
+        +C
+        +T
+    }
+    class ThreeRobotInstance {
+        <<qloop.three_robot>>
+        +m
+        +n
+        +C
+        +T
+        +rho
+    }
+    class Episode {
+        <<qloop.viz>>
+        +pts
+        +mode
+        +makespan
+        +stall
+        +ticks
+        +t_switch
+    }
+    class Recommendation {
+        <<qloop.rule>>
+        +mode
+        +lookahead
+        +reason
+    }
+    class ExactResult {
+        <<qloop.exact>>
+        +bitmask
+        +energy
+        +status
+        +optimal
+    }
+    class loopsim {
+        <<module>>
+        +run_episode()
+        +stream_total_time()
+        +run_episode_live()
+    }
+    class model {
+        <<module>>
+        +stream_ratio()
+        +estimate_alpha()
+        +block_threshold()
+    }
+    class replay {
+        <<module>>
+        +replay()
+        +fit_lognormal()
+    }
+    class classical {
+        <<module>>
+        +local_search()
+        +sa_true()
+        +exact_enumeration()
+    }
+    class viz {
+        <<module>>
+        +record_episode()
+        +save_gif()
+        +save_frames()
+    }
+    class measure {
+        <<module>>
+        +measure()
+        +summarize()
+        +advise()
+    }
+    class rule {
+        <<module>>
+        +recommend()
+    }
+    loopsim ..> Instance : plans for
+    classical ..> Instance : baselines for
+    ExactResult ..> Instance : solves
+    model ..> loopsim : estimate_alpha runs it
+    replay ..> loopsim : variable latency
+    viz ..> loopsim : on_tick records
+    viz --> Episode : produces
+    measure ..> rule : advise calls
+    rule --> Recommendation : returns
+    ThreeRobotInstance ..> classical : own baselines
+```
+
 ### Sequences
 
 A live closed loop against real hardware. The robots never wait for the quantum call in asynchronous mode; they follow the
@@ -164,6 +258,35 @@ sequenceDiagram
         U->>S: replay(...) or stream_ratio(...)
         S-->>U: predicted total time against greedy-only
     end
+```
+
+Recording and watching an episode, then predicting the same stream without running it:
+
+```mermaid
+sequenceDiagram
+    actor U as You
+    participant V as qloop.viz
+    participant S as loopsim.run_episode
+    participant P as PyBullet
+    participant M as qloop.model
+    U->>V: record_episode(pts, plan, latency_s, mode)
+    V->>S: run_episode(..., on_tick)
+    loop every control tick
+        S->>P: set velocities, stepSimulation()
+        P-->>S: robot positions
+        S-->>V: on_tick(t, positions, unvisited, plan_active)
+    end
+    S-->>V: makespan, plan_used, stall
+    V-->>U: Episode
+    U->>V: save_gif(episode) or save_frames(episode)
+    Note over V: blocking mode also draws the idle wait
+    V-->>U: episode.gif, frames.png
+    U->>M: estimate_alpha(pts_list, plans)
+    M->>S: run_episode(plan) and run_episode(greedy)
+    S-->>M: makespans
+    M-->>U: alpha
+    U->>M: stream_ratio(L, T, D, N, mode, serial, alpha)
+    M-->>U: predicted total time against greedy-only
 ```
 
 ## Results from the examples
