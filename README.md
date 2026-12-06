@@ -1,5 +1,7 @@
 # qloop
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24891491.svg)](https://doi.org/10.5281/zenodo.24891491)
+
 Put a quantum (or any other slow remote) planner inside a robot control loop, and measure what its latency costs.
 
 Cloud quantum services answer in seconds, but a robot control loop ticks every few milliseconds. `qloop` is a small Python
@@ -111,6 +113,8 @@ Every submission goes through the ledger, which refuses a job that would exceed 
 ## Citing
 
 If you use `qloop`, please cite it using `CITATION.cff` (GitHub's "Cite this repository" button reads it).
+
+Archived on Zenodo: [10.5281/zenodo.24891491](https://doi.org/10.5281/zenodo.24891491) (concept DOI, always the latest version).
 
 ## License
 
