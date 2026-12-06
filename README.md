@@ -44,6 +44,128 @@ assignment with classical baselines; and a decision rule that turns a measured l
   <img src="docs/architecture.png" alt="Planner, one backend interface with four backends, latency injector, control loop with three integration modes, and the tools around it" width="90%">
 </p>
 
+### Classes
+
+Every backend, simulated or real, answers the same `run` call, so a planner never needs to know which one it uses.
+`LatencyInjector` wraps any of them, `IBMLiveBackend` charges every job to a `Ledger`, and `LivePlanner` runs a backend call in a
+background thread so the control loop keeps ticking.
+
+```mermaid
+classDiagram
+    direction LR
+    class QuantumBackend {
+        <<abstract>>
+        +name
+        +run(circuit, shots, seed) RunResult
+    }
+    class RunResult {
+        +counts
+        +shots
+        +backend
+        +timing
+    }
+    class AerIdealBackend
+    class AerNoisyBackend {
+        +noise_scale
+    }
+    class FakeDeviceBackend {
+        +device
+    }
+    class IBMLiveBackend {
+        +run(circuit, shots, seed) RunResult
+    }
+    class LatencyInjector {
+        +inner
+        +latency_s
+        +per_shot_s
+        +real_sleep
+    }
+    class Ledger {
+        +budget_s
+        +charged()
+        +check()
+        +add(job)
+    }
+    class LivePlanner {
+        +start()
+        +poll()
+        +wait()
+        +error
+        +latency_s
+    }
+    QuantumBackend <|-- AerIdealBackend
+    QuantumBackend <|-- AerNoisyBackend
+    QuantumBackend <|-- FakeDeviceBackend
+    QuantumBackend <|-- LatencyInjector
+    QuantumBackend <|.. IBMLiveBackend : same run call
+    LatencyInjector o-- QuantumBackend : wraps any backend
+    IBMLiveBackend --> Ledger : every job is charged
+    LivePlanner o-- QuantumBackend : calls run in a thread
+    QuantumBackend ..> RunResult : returns
+```
+
+### Sequences
+
+A live closed loop against real hardware. The robots never wait for the quantum call in asynchronous mode; they follow the
+fallback until `poll()` returns a plan, and a failed or refused call simply means no plan.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant L as run_episode_live
+    participant P as LivePlanner
+    participant B as IBMLiveBackend
+    participant G as Ledger
+    participant Q as IBM Quantum
+    L->>P: start()
+    P-->>L: returns at once
+    par the call, in a background thread
+        P->>B: run(circuit, shots, seed)
+        B->>G: check()
+        alt the job would exceed the budget
+            B-->>P: BudgetExceeded, so no plan
+        else within the budget
+            B->>G: add(job)
+            B->>Q: submit and wait
+            Q-->>B: counts, queue and execution times
+            B-->>P: RunResult
+            P->>P: decode(counts) into a plan
+        end
+    and the control loop keeps ticking
+        loop every tick until the plan arrives
+            L->>P: poll()
+            P-->>L: None, robots follow the greedy fallback
+        end
+        L->>P: poll()
+        P-->>L: the plan, robots switch to it
+    end
+```
+
+From a measured latency to a recommendation, and a check before you rely on it:
+
+```mermaid
+sequenceDiagram
+    actor U as You
+    participant M as qloop.measure
+    participant B as backend
+    participant R as qloop.rule
+    participant S as qloop.replay and qloop.model
+    U->>M: measure(backend, circuit, repeats)
+    loop for each call
+        M->>B: run(circuit, shots, seed)
+        B-->>M: RunResult with timing
+    end
+    M-->>U: samples, one latency per call
+    U->>M: advise(samples, task_s, queue, quantile)
+    M->>R: recommend(latency, task_s, queue)
+    R-->>M: Recommendation (mode, lookahead, reason)
+    M-->>U: Recommendation
+    opt check it first
+        U->>S: replay(...) or stream_ratio(...)
+        S-->>U: predicted total time against greedy-only
+    end
+```
+
 ## Results from the examples
 
 <table>
